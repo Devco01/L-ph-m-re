@@ -58,17 +58,14 @@ import {
 import { handlePresentationChannelBulkDelete, handlePresentationChannelDelete } from './presentationReset.js';
 import { persistBanProofMessage, deleteBanProofsForDeletedMessage } from './banProofs.js';
 import { handleSelfieChannelReaction, keepSelfieThreadOpen } from './selfieReactions.js';
-import { handleAutoThreadMessage, keepAutoThreadOpen, startIdleThreadArchiver, stopIdleThreadArchiver } from './autoThreads.js';
+import { handleAutoThreadMessage, keepAutoThreadOpen } from './autoThreads.js';
 import {
   handleConfession,
   handleConfessionReponse,
   handleConfessionLog,
 } from './commands/confession.js';
 import { handleReglement, isReglementButton, handleReglementButton } from './commands/reglement.js';
-import { handleMpRequest, isMpRequestButton, handleMpRequestButton } from './commands/mpRequest.js';
-import { handleAvis } from './commands/avis.js';
 import { handleInformations } from './commands/informations.js';
-import { handleWelcome } from './welcome.js';
 
 validateConfig();
 
@@ -297,6 +294,19 @@ async function registerCommands() {
     return ['global'];
   }
   await rest.put(Routes.applicationCommands(client.user.id), { body: [] });
+  const allowed = new Set(guildIds);
+  const joined = await client.guilds.fetch().catch(() => null);
+  if (joined) {
+    for (const guildId of joined.keys()) {
+      if (allowed.has(String(guildId))) continue;
+      try {
+        await rest.put(Routes.applicationGuildCommands(client.user.id, guildId), { body: [] });
+        console.log(`[L'éphémère] Commandes retirées du serveur ${guildId}.`);
+      } catch (e) {
+        console.error(`[L'éphémère] Commandes non retirées sur ${guildId}:`, e?.message || e);
+      }
+    }
+  }
   const registered = [];
   for (const guildId of guildIds) {
     try {
@@ -326,7 +336,6 @@ client.once(Events.ClientReady, async (c) => {
   }
 
   startRateLimitCleanup();
-  startIdleThreadArchiver(c);
   try {
     const registered = await registerCommands();
     console.log(`[L'éphémère] Slash commands enregistrées pour ${registered.join(', ') || 'aucun serveur'}`);
@@ -355,13 +364,6 @@ client.once(Events.ClientReady, async (c) => {
     const autoThreadIds = [...(guildConfig.autoThreadChannelIds || [])];
     if (autoThreadIds.length) {
       console.log(`[L'éphémère] Auto-fils (${guildId}) sur ${autoThreadIds.length} salon(s): ${autoThreadIds.join(', ')}`);
-    }
-    const guildSelfieIds = [...(guildConfig.selfieChannelIds || [])];
-    if (guildSelfieIds.length && String(guildId) !== String(config.guildId)) {
-      console.log(`[L'éphémère] Réactions auto (${guildId}) sur ${guildSelfieIds.length} salon(s): ${guildSelfieIds.join(', ')}`);
-    }
-    if (guildConfig.autoThreadArchiveMinutes >= 5) {
-      console.log(`[L'éphémère] Archivage auto des fils publics sur ${guildId} : ${guildConfig.autoThreadArchiveMinutes} min (sans verrouillage).`);
     }
   }
 });
@@ -440,11 +442,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return;
     }
 
-    if (interaction.isButton() && isMpRequestButton(interaction.customId)) {
-      await handleMpRequestButton(interaction);
-      return;
-    }
-
     if (!interaction.isChatInputCommand()) return;
     console.log(`[L'éphémère] Commande reçue: /${interaction.commandName} (user: ${interaction.user?.id})`);
     switch (interaction.commandName) {
@@ -484,12 +481,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
         break;
       case 'informations':
         await handleInformations(interaction);
-        break;
-      case 'demande-de-mp':
-        await handleMpRequest(interaction);
-        break;
-      case 'avis':
-        await handleAvis(interaction);
         break;
       default:
         await interaction.reply({ content: 'Commande inconnue.', flags: MessageFlags.Ephemeral });
@@ -589,14 +580,6 @@ client.on(Events.MessageDelete, async (message) => {
   }
 });
 
-client.on(Events.GuildMemberAdd, async (member) => {
-  try {
-    await handleWelcome(member);
-  } catch (err) {
-    console.error("[L'éphémère] Erreur message de bienvenue:", err?.message || err);
-  }
-});
-
 client.on(Events.GuildBanAdd, async (ban) => {
   try {
     const userId = ban.user?.id;
@@ -642,14 +625,12 @@ client.on(Events.GuildBanRemove, async (ban) => {
 
 process.on('SIGINT', () => {
   stopRateLimitCleanup();
-  stopIdleThreadArchiver();
   safeReleaseInstanceLock('SIGINT').catch(() => {});
   client.destroy();
   process.exit(0);
 });
 process.on('SIGTERM', () => {
   stopRateLimitCleanup();
-  stopIdleThreadArchiver();
   safeReleaseInstanceLock('SIGTERM').catch(() => {});
   client.destroy();
   process.exit(0);
@@ -657,7 +638,6 @@ process.on('SIGTERM', () => {
 process.on('uncaughtException', (err) => {
   console.error("[L'éphémère] uncaughtException:", err?.stack || err?.message || err);
   stopRateLimitCleanup();
-  stopIdleThreadArchiver();
   safeReleaseInstanceLock('uncaughtException')
     .catch(() => {})
     .finally(() => process.exit(1));
@@ -665,7 +645,6 @@ process.on('uncaughtException', (err) => {
 process.on('unhandledRejection', (reason) => {
   console.error("[L'éphémère] unhandledRejection:", reason?.stack || reason?.message || reason);
   stopRateLimitCleanup();
-  stopIdleThreadArchiver();
   safeReleaseInstanceLock('unhandledRejection')
     .catch(() => {})
     .finally(() => process.exit(1));

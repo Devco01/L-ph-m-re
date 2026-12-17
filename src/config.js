@@ -123,16 +123,6 @@ export const config = {
   infoLevel1RoleId: envId('INFO_LEVEL_1_ROLE_ID'),
   infoLevel5RoleId: envId('INFO_LEVEL_5_ROLE_ID'),
   infoMpChannelId: envId('INFO_MP_CHANNEL_ID'),
-  welcomeChannelId: null,
-  welcomeReglementChannelId: null,
-  welcomeGuideChannelId: null,
-  welcomeEmojiIds: [],
-  mpRequestChannelId: null,
-  avisEnabled: false,
-  avisChannelId: null,
-  avisRatingEmojiId: null,
-  avisHeartEmojiId: null,
-  avisColor: null,
 };
 
 /** Réglages d’un serveur additionnel : aucun ID du .env principal. */
@@ -157,84 +147,21 @@ function blankServerSettings() {
     infoLevel1RoleId: null,
     infoLevel5RoleId: null,
     infoMpChannelId: null,
-    welcomeChannelId: null,
-    welcomeReglementChannelId: null,
-    welcomeGuideChannelId: null,
-    welcomeEmojiIds: [],
-    mpRequestChannelId: null,
-    avisEnabled: false,
-    avisChannelId: null,
-    avisRatingEmojiId: null,
-    avisHeartEmojiId: null,
-    avisColor: null,
   };
 }
 
-const SOLARYA_GUILD_ID = '1557060736348590090';
-
-const GUILD_PROFILES = {
-  [SOLARYA_GUILD_ID]: {
-    adminRoleIds: new Set(['1557062238873985115', '1558541703588352150']),
-    ticketStaffRoleIds: ['1557062238873985115', '1558541703588352150'],
-    ticketChannelId: '1558549454716407879',
-    ticketTranscriptChannelId: '1557439477440315462',
-    presentationChannelId: '1558471154778247240',
-    presentationResetChannelIds: new Set(['1558471154778247240']),
-    presentationReactions: [
-      'https://cdn.discordapp.com/emojis/1558165587895779510.webp?size=96',
-      'https://cdn.discordapp.com/emojis/1558772658131181638.webp?size=96',
-    ],
-    autoThreadChannelIds: new Set([
-      '1558470957356687410',
-      '1558471017431834656',
-      '1558777772309086249',
-      '1558777865447940147',
-    ]),
-    selfieChannelIds: new Set(['1558777772309086249', '1558777865447940147']),
-    selfieReactionIds: [
-      'https://cdn.discordapp.com/emojis/1558776943237791744.webp?size=44',
-      'https://cdn.discordapp.com/emojis/1558776824455237633.webp?size=44',
-      'https://cdn.discordapp.com/emojis/1558772658131181638.webp?size=44',
-      'https://cdn.discordapp.com/emojis/1558769488785313883.webp?size=32&animated=true',
-    ],
-    infoChannelId: '1557415603097182370',
-    welcomeChannelId: '1558470881892630659',
-    welcomeReglementChannelId: '1557415321126707342',
-    welcomeGuideChannelId: '1557415603097182370',
-    welcomeEmojiIds: ['1558545937620672623', '1558165700244148284'],
-    embedColorSanction: 0xd00000,
-    embedColorOther: 0x304877,
-    /** Archivage des fils publics après ce délai d’inactivité. Les tickets restent ouverts. */
-    autoThreadArchiveMinutes: 30,
-    mpRequestChannelId: '1558471088487268522',
-    avisEnabled: true,
-    avisChannelId: '1562114037809029160',
-    avisRatingEmojiId: '1558165587895779510',
-    avisHeartEmojiId: '1558776943237791744',
-    avisColor: 0x575fff,
-  },
-};
-
 /**
  * Config du serveur de l’interaction.
- * Le .env reste celui de L’éphémère. Solarya a son propre bloc.
- * Un serveur inconnu ne reçoit aucun salon ni rôle de L’éphémère.
+ * Seul le serveur du .env est servi. Un autre serveur ne reçoit aucun salon ni rôle.
  */
 export function getGuildConfig(guildId) {
   const id = String(guildId || '');
-  const profile = GUILD_PROFILES[id];
-  if (profile) return { ...config, ...blankServerSettings(), ...profile, guildId: id };
   if (!id || !config.guildId || id === String(config.guildId)) return config;
   return { ...config, ...blankServerSettings(), guildId: id };
 }
 
 export function configuredGuildIds() {
-  const ids = [];
-  if (config.guildId) ids.push(String(config.guildId));
-  for (const id of Object.keys(GUILD_PROFILES)) {
-    if (!ids.includes(id)) ids.push(id);
-  }
-  return ids;
+  return config.guildId ? [String(config.guildId)] : [];
 }
 
 export function validateConfig() {
